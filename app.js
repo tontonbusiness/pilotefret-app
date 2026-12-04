@@ -719,7 +719,7 @@ function courseForm(c,opts={}){
   const camOpts=`<option value="">— Aucun —</option>`+activeCams().map(k=>`<option value="${esc(k.id)}" ${c.camionId===k.id?"selected":""}>${esc(k.immat)} · ${esc(k.type||"")}</option>`).join("");
   const remOpts=`<option value="">— Aucune —</option>`+activeRems().map(k=>`<option value="${esc(k.id)}" ${c.remorqueId===k.id?"selected":""}>${esc(k.immat)}</option>`).join("");
   const stOpts=Object.entries(STATUTS).map(([k,v])=>`<option value="${k}" ${(c.statut||"a_planifier")===k?"selected":""}>${v.l}</option>`).join("");
-  const docs=(c.docs||[]).map((d,i)=>`<li><button type="button" class="linkbtn" data-doc="${esc(d.path)}">${esc(d.type==="confirmation"?"Confirmation client":d.type==="bl"?"BL / CMR":d.type==="signature"?"Signature du destinataire":d.type==="reserve"?"Photo de la réserve":"Document")} — ${esc(d.nom||"")}</button>${c.id?` · <button type="button" class="linkbtn" data-pdf="${esc(d.path)}" data-cid="${esc(c.id)}" title="Télécharger ce document en PDF">PDF</button>`:""}</li>`).join("");
+  const docs=(c.docs||[]).map((d,i)=>`<li><button type="button" class="linkbtn" data-doc="${esc(d.path)}">${esc(d.type==="confirmation"?"Confirmation client":d.type==="bl"?"BL / CMR":d.type==="signature"?"Signature du destinataire":d.type==="signature_remplacee"?"Signature remplacée (historique)":d.type==="reserve"?"Photo de la réserve":"Document")} — ${esc(d.nom||"")}</button>${c.id?` · <button type="button" class="linkbtn" data-pdf="${esc(d.path)}" data-cid="${esc(c.id)}" title="Télécharger ce document en PDF">PDF</button>`:""}</li>`).join("");
   const incs=incOf(c);
   const incHtml = incs.length ? `<div class="${incNew(c).length?"alert":""}" style="display:flex;flex-direction:column;gap:6px"><b>Problèmes signalés par le conducteur</b><ul style="margin:0;padding-left:18px">${incs.map(i=>`<li>${esc(i.heure||"")}${i.le?" ("+esc(frDate(String(i.le).slice(0,10),{day:"numeric",month:"short"}))+")":""} · <b style="color:inherit">${esc(INC[i.type]||"Autre")}</b>${i.commentaire?" — "+esc(i.commentaire):""}${i.path?` · <button type="button" class="linkbtn" data-doc="${esc(i.path)}">Voir la photo</button>`:""}${i.vu?` <span class="muted">(traité)</span>`:""}</li>`).join("")}</ul>${incNew(c).length?`<button type="button" class="btn btn-ghost btn-sm" data-act="incvu" style="align-self:flex-start">Marquer comme traité</button>`:""}</div>` : "";
   const sigHtml = c.signataire ? `<div><b>Livraison signée par :</b> ${esc(c.signataire)}</div>` : "";
@@ -1130,7 +1130,8 @@ async function drvAction(act,id,el){
     const up=await sb.storage.from("documents").upload(path,blob,{contentType:"image/png"});
     if(up.error){ fail("La signature n'a pas pu être envoyée. Vérifie le réseau et réessaie."); return; }
     const sg=await sb.rpc("signer_livraison",{p_course:id,p_nom:nom,p_path:path});
-    if(sg.error){ fail(errMsg(sg.error)); return; }
+    if(sg.error && !/deja_signee/.test(sg.error.message||"")){ fail(errMsg(sg.error)); return; }
+    if(sg.error) toast("Livraison déjà signée : la première signature est conservée.");
     closeModal(); await deliver(id,rv); return;
   }
   if(act==="incOk"){
