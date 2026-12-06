@@ -2,8 +2,8 @@
 (function(){
 "use strict";
 const CFG = window.TP_CONFIG;
-const MODE = window.TP_MODE==="chauffeur" ? "chauffeur" : "exploitation"; // /chauffeur = application Dream Chauffeur
-const APPNAME = MODE==="chauffeur" ? "Dream Chauffeur" : "PiloteFret";
+const MODE = window.TP_MODE==="chauffeur" ? "chauffeur" : "exploitation"; // /chauffeur = application Pilote Chauffeur
+const APPNAME = MODE==="chauffeur" ? "Pilote Chauffeur" : "PiloteFret";
 const CHAUFFEUR_URL = CFG.chauffeurUrl || "https://app.pilotefret.fr/chauffeur/";
 // Anti-robot Cloudflare Turnstile : inactif tant que CFG.turnstileSiteKey n'est pas renseigné dans config.js
 // (la clé secrète correspondante se met dans Supabase → Authentication → Attack Protection).
@@ -126,7 +126,7 @@ function errMsg(e){ const m=(e&&(e.message||e.error_description||e.msg))||"";
   if(/captcha/i.test(m)) return "Vérification anti-robot impossible. Rechargez la page et réessayez.";
   if(/essai_termine/.test(m)) return MODE==="chauffeur" ? "L'accès de ton entreprise à PiloteFret est suspendu. Préviens ton exploitation." : "Essai gratuit terminé : vos données restent consultables, mais rien ne peut être créé ni modifié. Contactez contact@tontonbusiness.com.";
   if(/code_utilise/.test(m)) return "Ce code a déjà servi. Demande un nouveau code à ton exploitation.";
-  if(/deja_exploitant/.test(m)) return "Ce navigateur est connecté avec un compte d'exploitation. Ouvrez Dream Chauffeur sur le téléphone du conducteur.";
+  if(/deja_exploitant/.test(m)) return "Ce navigateur est connecté avec un compte d'exploitation. Ouvrez Pilote Chauffeur sur le téléphone du conducteur.";
   if(/deja_membre/.test(m)) return "Ce compte est déjà rattaché à une entreprise.";
   if(/Invalid TOTP|mfa_verification/i.test(m)) return "Code incorrect ou expiré : saisissez le code affiché en ce moment dans l'application.";
   if(/mfa_absent/.test(m)) return "Aucune application d'authentification n'est liée à ce compte. Contactez contact@tontonbusiness.com.";
@@ -301,7 +301,7 @@ const X = { newCourse:p=>newCourse(p), attN:()=>attListe().length, attCheck:()=>
 /* ---------- CONNEXION ---------- */
 function authShell(inner){ const img = MODE==="chauffeur" ? `<img src="icon-192.png" alt="" style="border-radius:12px">` : `<img src="logo-or.png" alt="Tonton Business" style="width:100%;max-width:260px;border-radius:12px">`;
   return `<div class="auth"><div class="auth-card"><div class="logo"${MODE==="chauffeur"?"":' style="flex-direction:column;align-items:center;gap:8px"'}>${img}<b>${APPNAME}</b></div>${inner}</div></div>`; }
-/* ---------- NOTIFICATIONS (Dream Chauffeur) ---------- */
+/* ---------- NOTIFICATIONS (Pilote Chauffeur) ---------- */
 const pushOk = () => MODE==="chauffeur" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const b64uOctets = s => { const t=atob(s.replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from(t,ch=>ch.charCodeAt(0)); };
 let swReg=null;
@@ -337,7 +337,7 @@ function pushCarte(){
   if(perm==="granted" && store.get("dc_push")==="1") return "";
   const ios=/iPhone|iPad/.test(navigator.userAgent||"");
   if(perm==="denied") return `<div class="job" id="pushCard" style="gap:6px"><b>Notifications bloquées</b>
-    <span>${ios?"Réglages du téléphone → <b>Notifications</b> → <b>Dream Chauffeur</b> → Autoriser les notifications.":"Réglages du téléphone → Applications → <b>Dream Chauffeur</b> → Notifications → Autoriser."}</span>
+    <span>${ios?"Réglages du téléphone → <b>Notifications</b> → <b>Pilote Chauffeur</b> → Autoriser les notifications.":"Réglages du téléphone → Applications → <b>Pilote Chauffeur</b> → Notifications → Autoriser."}</span>
     <span class="muted" style="font-size:13px">Sans elles, tu ne vois les nouvelles courses qu'en ouvrant l'appli.</span></div>`;
   return `<div class="job" id="pushCard" style="gap:8px;border:2px solid var(--accent)"><b>Sois prévenu des nouvelles courses</b>
     <span>Ton téléphone sonne dès que l'exploitation t'envoie une course, même quand l'appli est fermée.</span>
@@ -346,9 +346,9 @@ function pushCarte(){
 function installTip(){
   if(MODE!=="chauffeur" || standalone() || store.get("dc_tip")==="0") return "";
   const ios=/iPhone|iPad/.test(navigator.userAgent||"");
-  return `<div class="job" style="gap:6px"><b>Installe Dream Chauffeur sur ton téléphone</b>
+  return `<div class="job" style="gap:6px"><b>Installe Pilote Chauffeur sur ton téléphone</b>
     <span>${ios?"Dans <b>Safari</b> : bouton <b>Partager</b> (carré avec une flèche) → <b>« Sur l'écran d'accueil »</b> → Ajouter.":"Menu <b>⋮</b> du navigateur → <b>« Ajouter à l'écran d'accueil »</b> ou « Installer l'application »."}</span>
-    <span class="muted" style="font-size:13px">L'icône Dream Chauffeur apparaît avec tes autres applications : tu n'as plus qu'à l'ouvrir pour voir ton programme.</span>
+    <span class="muted" style="font-size:13px">L'icône Pilote Chauffeur apparaît avec tes autres applications : tu n'as plus qu'à l'ouvrir pour voir ton programme.</span>
     <button type="button" class="linkbtn" data-act="hidetip" style="align-self:flex-start">C'est fait</button></div>`;
 }
 function vCodeEntry(){
@@ -365,7 +365,7 @@ function vAuth(){
     <button type="button" class="linkbtn" data-auth="login">Retour à la connexion</button>`);
   const signup = m==="signup";
   return authShell(`<h1>${signup?"Créer le compte de votre entreprise":"Connexion"}</h1>
-    <p class="muted" style="margin:0">${signup?"Pour l'exploitation (gérant, exploitant). Les conducteurs n'ont pas besoin de compte : ils reçoivent un lien d'accès.":"Espace exploitation. Conducteur ? Utilisez l'application Dream Chauffeur et le code reçu de votre exploitation."}</p>
+    <p class="muted" style="margin:0">${signup?"Pour l'exploitation (gérant, exploitant). Les conducteurs n'ont pas besoin de compte : ils reçoivent un lien d'accès.":"Espace exploitation. Conducteur ? Utilisez l'application Pilote Chauffeur et le code reçu de votre exploitation."}</p>
     <form id="authForm" style="display:flex;flex-direction:column;gap:10px">
       <label class="fld">E-mail<input type="email" id="aEmail" autocomplete="email" required></label>
       <label class="fld">Mot de passe<input type="password" id="aPass" autocomplete="${signup?"new-password":"current-password"}"${signup?' minlength="10"':""} required></label>
@@ -418,7 +418,7 @@ async function joinWithCode(code){
     if(!session){ const {data,error}=await sb.auth.signInAnonymously({options:{captchaToken:await jetonCaptcha()}}); if(error) throw error; session=data.session; }
     const {error}=await sb.rpc("rejoindre_conducteur",{p_code:code}); if(error) throw error;
     S.authErr="";
-    // Dream Chauffeur : le code reste dans l'adresse, pour que l'icône installée sur l'écran d'accueil s'ouvre déjà connectée
+    // Pilote Chauffeur : le code reste dans l'adresse, pour que l'icône installée sur l'écran d'accueil s'ouvre déjà connectée
     history.replaceState(null,"",location.pathname+(MODE==="chauffeur"?"?code="+encodeURIComponent(code):"#conducteur"));
     await boot(); toast("Téléphone rattaché : bienvenue !");
   }catch(err){ S.authErr=errMsg(err); await boot(); if(S.mem) toast(S.authErr); }
@@ -550,7 +550,7 @@ function pousserCourses(cs){ // vraie notification sur le téléphone du conduct
 function annonceEnvoi(cs, undo){
   const c=cs[0], k=condById(c.conducteurId), un=cs.length===1; S.undoSend=undo||null; pousserCourses(cs);
   const d=((k&&k.tel)||"").replace(/\D/g,""); const intl=/^0\d{9}$/.test(d)?"33"+d.slice(1):(/^33\d{9}$/.test(d)?d:"");
-  const msg=k?`Bonjour ${(k.nom||"").split(" ")[0]}, une nouvelle course t'attend dans Dream Chauffeur : ${c.donneur||"course"}, enlèvement ${frDate(c.enlDate,{weekday:"long",day:"numeric",month:"long"})}${c.enlHeure?" à "+c.enlHeure:""}${c.enlVille?" · "+c.enlVille:""}. ${CHAUFFEUR_URL}`:"";
+  const msg=k?`Bonjour ${(k.nom||"").split(" ")[0]}, une nouvelle course t'attend dans Pilote Chauffeur : ${c.donneur||"course"}, enlèvement ${frDate(c.enlDate,{weekday:"long",day:"numeric",month:"long"})}${c.enlHeure?" à "+c.enlHeure:""}${c.enlVille?" · "+c.enlVille:""}. ${CHAUFFEUR_URL}`:"";
   const bouton=`style="margin-left:10px;background:transparent;border:1px solid var(--side-muted);color:var(--side-fg);border-radius:8px;padding:5px 10px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block"`;
   toastAct(`<span>${un?`Course envoyée à ${esc(k?k.nom:"le conducteur")}`:`${cs.length} courses envoyées aux conducteurs`}</span>${undo?`<button type="button" data-act="undosend" ${bouton}>Annuler</button>`:""}${un&&intl?`<a href="https://wa.me/${intl}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" ${bouton}>Prévenir par WhatsApp</a>`:""}`, 12000);
 }
@@ -973,7 +973,7 @@ function vDriver(){
   const day = S.drvDay==="today"?todayIso():addDays(todayIso(),1);
   const sel = staff ? `<label style="display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--side-muted)">Aperçu pour le conducteur<select id="meSel"><option value="">— Choisir —</option>${activeConds().map(k=>`<option value="${esc(k.id)}" ${S.me===k.id?"selected":""}>${esc(k.nom)}</option>`).join("")}</select></label>` : "";
   const back = staff ? `<p class="muted" style="text-align:center;margin:0"><a href="${MODE==="chauffeur"?esc(CFG.appUrl):"#planning"}">Retour à l'exploitation</a></p>` : `<p class="muted" style="text-align:center;margin:0;font-size:12px"><button type="button" class="linkbtn" data-act="refresh">Actualiser</button></p>`;
-  const logo = MODE==="chauffeur" ? `<img src="icon-192.png" alt="Dream Chauffeur" style="width:38px;border-radius:9px">` : `<img src="../logo-blanc.png" alt="PiloteFret" style="width:38px">`;
+  const logo = MODE==="chauffeur" ? `<img src="icon-192.png" alt="Pilote Chauffeur" style="width:38px;border-radius:9px">` : `<img src="../logo-blanc.png" alt="PiloteFret" style="width:38px">`;
   const tip = staff ? "" : installTip();
   if(!me) return `<div class="drv"><div class="drv-head"><h1>Vue conducteur</h1>${staff?`<p style="margin:0;color:var(--side-muted)">Choisissez un conducteur pour voir son écran.</p>${sel}`:`<p style="margin:0">Votre fiche conducteur est introuvable. Contactez votre exploitation.</p>`}</div>${back}</div>`;
   const vis=myDay(me.id,day);
@@ -1281,7 +1281,7 @@ function vParams(){
   <section class="panel" style="padding:16px;display:flex;flex-direction:column;gap:10px"><h2 style="font-size:17px;color:var(--navy)">Entreprise</h2>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="fld" style="flex:1 1 260px">Nom affiché<input type="text" id="coIn" value="${esc(S.entreprise?.nom||"")}"></label><button type="button" class="btn btn-accent" data-act="saveco">Enregistrer</button></div></section>
   <section class="panel" style="padding:16px;display:flex;flex-direction:column;gap:10px"><h2 style="font-size:17px;color:var(--navy)">Conducteurs <span class="muted" style="font-size:13px;font-family:var(--text)">${conds.length}</span></h2>
-    <p class="muted" style="margin:0;font-size:13px">Chaque conducteur installe l'application <b>Dream Chauffeur</b> avec son <b>code d'invitation</b> (envoyé par WhatsApp ou SMS). Il voit ensuite son programme dès qu'il ouvre l'application, sans compte ni mot de passe.</p>
+    <p class="muted" style="margin:0;font-size:13px">Chaque conducteur installe l'application <b>Pilote Chauffeur</b> avec son <b>code d'invitation</b> (envoyé par WhatsApp ou SMS). Il voit ensuite son programme dès qu'il ouvre l'application, sans compte ni mot de passe.</p>
     <div class="tbl-wrap"><table><thead><tr><th>Nom</th><th>Téléphone</th><th>Véhicule habituel</th><th>Actif</th><th>Code d'invitation</th><th>Dernière connexion</th><th></th></tr></thead><tbody>
     ${conds.map(k=>`<tr><td><input type="text" id="cn_${esc(k.id)}" value="${esc(k.nom||"")}" aria-label="Nom"></td><td><input type="tel" id="ct_${esc(k.id)}" value="${esc(k.tel||"")}" aria-label="Téléphone"></td><td><select id="cc_${esc(k.id)}" aria-label="Véhicule habituel">${camOpt(k.camionId)}</select></td><td><input type="checkbox" id="ca_${esc(k.id)}" ${k.actif!==false?"checked":""} aria-label="Actif" style="width:20px;height:20px"></td><td style="white-space:nowrap">${codeCell(k.id)}</td><td style="white-space:nowrap">${cnx(k.id)}</td><td style="white-space:nowrap"><button type="button" class="btn btn-ghost btn-sm" data-savecond="${esc(k.id)}">Enregistrer</button> <button type="button" class="btn btn-ghost btn-sm" data-delcond="${esc(k.id)}">Supprimer</button></td></tr>`).join("")}
     <tr><td><input type="text" id="cn_new" placeholder="Nouveau conducteur" aria-label="Nom du nouveau conducteur"></td><td><input type="tel" id="ct_new" placeholder="06…" aria-label="Téléphone"></td><td><select id="cc_new" aria-label="Véhicule habituel">${camOpt("")}</select></td><td></td><td></td><td></td><td><button type="button" class="btn btn-accent btn-sm" data-act="addcond">Ajouter</button></td></tr>
@@ -1311,17 +1311,17 @@ async function showAcces(condId, regen){
   const digits=(k.tel||"").replace(/\D/g,"");
   const intl = /^0\d{9}$/.test(digits) ? "33"+digits.slice(1) : (/^33\d{9}$/.test(digits) ? digits : "");
   const prenom=(k.nom||"").split(" ")[0];
-  const msg = `Bonjour ${prenom}, voici ton application Dream Chauffeur pour voir ton programme de courses : ${link}\n\nTon code d'invitation : ${shown} (valable 7 jours)\n\nSur iPhone, ouvre le lien avec Safari puis Partager → « Sur l'écran d'accueil » pour avoir l'icône.`;
+  const msg = `Bonjour ${prenom}, voici ton application Pilote Chauffeur pour voir ton programme de courses : ${link}\n\nTon code d'invitation : ${shown} (valable 7 jours)\n\nSur iPhone, ouvre le lien avec Safari puis Partager → « Sur l'écran d'accueil » pour avoir l'icône.`;
   const envoiBtns = intl
     ? `<div class="two"><a class="btn" style="background:#25D366;color:#0B2E17" href="https://wa.me/${intl}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><a class="btn btn-navy" href="sms:+${intl}?&body=${encodeURIComponent(msg)}">SMS</a></div><p class="muted" style="margin:0;font-size:12px">Le message s'ouvre déjà rempli pour ${esc(k.tel)} : il ne reste qu'à appuyer sur Envoyer. Le SMS fonctionne surtout depuis un téléphone.</p>`
     : `<p class="muted" style="margin:0;font-size:13px">Ajoutez le numéro de téléphone du conducteur pour l'envoyer directement par WhatsApp ou SMS.</p>`;
   let qrSvg=""; try{ const q=window.qrcode(0,"M"); q.addData(link); q.make(); qrSvg=q.createSvgTag({cellSize:5,margin:2,scalable:true}); }catch(e){}
-  openModal(`<h2>Envoyer Dream Chauffeur à ${esc(k.nom)}</h2>
+  openModal(`<h2>Envoyer Pilote Chauffeur à ${esc(k.nom)}</h2>
     <div class="code">${esc(shown)}</div>
     <p style="margin:0">Code d'invitation de ${esc(prenom)}. Il ouvre le lien (ou scanne le QR code) puis l'application s'ouvre directement sur son programme. Le code est valable 7 jours, pour un seul téléphone : s'il change de téléphone, générez-lui un nouveau code.</p>
     <b style="font-size:14px">Envoyer par…</b>
     ${envoiBtns}
-    ${qrSvg?`<div class="qr" role="img" aria-label="QR code de l'application Dream Chauffeur">${qrSvg}</div>`:""}
+    ${qrSvg?`<div class="qr" role="img" aria-label="QR code de l'application Pilote Chauffeur">${qrSvg}</div>`:""}
     <label class="fld">Lien de l'application<input type="text" id="accLink" value="${esc(link)}" readonly></label>
     <textarea id="accMsg" hidden>${esc(msg)}</textarea>
     <div class="row-btns"><button type="button" class="btn btn-ghost" data-regen="${esc(condId)}" data-confirm="1" style="margin-right:auto">Nouveau code</button><button type="button" class="btn btn-ghost" data-copy="#accMsg">Copier le message</button><button type="button" class="btn btn-accent" data-act="close">Fermer</button></div>
@@ -1363,7 +1363,7 @@ document.addEventListener("click",async e=>{
   else if(d.act==="send"){ sendPlanning(); }
   else if(d.act==="relancer"){ const c=S.courses.find(x=>x.id===d.id); if(!c) return; const k=condById(c.conducteurId);
     const {data,error}=await sb.functions.invoke("envoyer-push",{body:{courses:[c.id]}});
-    toast(error?"Notification impossible pour le moment.":(data&&data.envoyes>0?`Notification renvoyée sur le téléphone de ${k?k.nom:"le conducteur"}`:`${k?k.nom:"Le conducteur"} n'a pas encore activé les notifications dans Dream Chauffeur.`)); }
+    toast(error?"Notification impossible pour le moment.":(data&&data.envoyes>0?`Notification renvoyée sur le téléphone de ${k?k.nom:"le conducteur"}`:`${k?k.nom:"Le conducteur"} n'a pas encore activé les notifications dans Pilote Chauffeur.`)); }
   else if(d.act==="sendone"){ const c=S.courses.find(x=>x.id===d.id); if(!c||!c.conducteurId) return; const prev={statut:c.statut,envoyeLe:c.envoyeLe||null};
     if(await patchCourse(c.id,Object.assign({statut:"envoyee",envoyeLe:new Date().toISOString(),modifieApresEnvoi:false},("vuLe" in c)?{vuLe:null}:{}))) annonceEnvoi([c],{id:c.id,prev}); }
   else if(d.act==="undosend"){ const u=S.undoSend; if(!u) return; S.undoSend=null; if(await patchCourse(u.id,u.prev)) toast("Envoi annulé"); }

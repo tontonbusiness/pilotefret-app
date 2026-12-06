@@ -417,7 +417,7 @@ T.views.activite = () => {
       <div><b>Jours de repos : ${s.repos.length}</b>${s.repos.length?` — ${esc(listeJours(s.repos))}`:""}</div>
       <div style="margin-top:6px"><b>Jours sans activité : ${s.sans.length}</b>${s.sans.length?` — ${esc(listeJours(s.sans))}`:""}</div>
       <span class="muted" style="font-size:12px">Repos : jours saisis avec « Mettre en repos » dans le planning. Jours sans activité : du lundi au vendredi hors jours fériés, sans course ni repos saisi (à vérifier : congé, absence…).</span></div>
-    <span class="muted" style="font-size:12px">Les heures sont celles validées par le chauffeur dans Dream Chauffeur. Ce relevé suit l'activité : il ne remplace pas le chronotachygraphe pour le temps de travail et de conduite.${kmActif()?" Les kilomètres sont ceux du trajet routier entre l'enlèvement et la livraison des courses terminées (hors approche et retour à vide).":""}</span>`; }
+    <span class="muted" style="font-size:12px">Les heures sont celles validées par le chauffeur dans Pilote Chauffeur. Ce relevé suit l'activité : il ne remplace pas le chronotachygraphe pour le temps de travail et de conduite.${kmActif()?" Les kilomètres sont ceux du trajet routier entre l'enlèvement et la livraison des courses terminées (hors approche et retour à vide).":""}</span>`; }
   return tete+`<div id="actBody" style="display:flex;flex-direction:column;gap:14px">${corps}</div>`;
 };
 

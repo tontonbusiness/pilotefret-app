@@ -1,4 +1,4 @@
-// Dream Chauffeur — réception des notifications (nouvelle course), même appli fermée.
+// Pilote Chauffeur — réception des notifications (nouvelle course), même appli fermée.
 // Ne met rien en cache : l'appli se charge toujours en ligne, comme avant.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
@@ -8,7 +8,7 @@ self.addEventListener("push", (e) => {
   try { m = e.data ? e.data.json() : {}; } catch (err) { m = { texte: e.data ? e.data.text() : "" }; }
   const titre = m.titre || "Nouvelle course";
   const options = {
-    body: m.texte || "Ouvre Dream Chauffeur pour voir ton programme.",
+    body: m.texte || "Ouvre Pilote Chauffeur pour voir ton programme.",
     icon: "icon-192.png",
     badge: "icon-192.png",
     tag: m.course ? "course-" + m.course : "dream-chauffeur",
