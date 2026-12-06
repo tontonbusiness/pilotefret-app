@@ -295,7 +295,8 @@ function render(){
 }
 const after = {};
 /* points d'accroche pour les modules complémentaires (facturation, carnet d'adresses…) */
-const X = { newCourse:p=>newCourse(p), attN:()=>attListe().length, attCheck:()=>attCheck(), catVeh, CAT_LIB, CAT_ORDRE, cmpTxt, views:{}, nav:null, onData:[], after, S, sb, $, esc, toast, errMsg, openModal, closeModal, render, loadData, EID, isStaff, frDate, todayIso, addDays };
+const X = { newCourse:p=>newCourse(p), attN:()=>attListe().length, attCheck:()=>attCheck(), catVeh, CAT_LIB, CAT_ORDRE, cmpTxt, views:{}, nav:null, onData:[], after, S, sb, $, esc, toast, errMsg, openModal, closeModal, render, loadData, EID, isStaff, frDate, todayIso, addDays,
+  patchCourse:(i,p)=>patchCourse(i,p), condById:i=>condById(i), camById:i=>camById(i), remById:i=>remById(i), activeConds:()=>activeConds(), activeCams:()=>activeCams(), activeRems:()=>activeRems(), isRepos:(c,d)=>isRepos(c,d), isTracteur:i=>isTracteur(i), toMin:t=>toMin(t), eur:v=>eur(v), shortDate:d=>shortDate(d), annonceEnvoi:(c,u)=>annonceEnvoi(c,u), scheduleReload:()=>scheduleReload() };
 
 /* ---------- CONNEXION ---------- */
 function authShell(inner){ const img = MODE==="chauffeur" ? `<img src="icon-192.png" alt="" style="border-radius:12px">` : `<img src="logo-or.png" alt="Tonton Business" style="width:100%;max-width:260px;border-radius:12px">`;
@@ -475,7 +476,7 @@ function vPlanning(){
       <button type="button" aria-label="Jour suivant" data-day="1">›</button></div>
     <button type="button" class="btn btn-ghost btn-sm" data-day="0">Aujourd'hui</button>
     <div class="seg" role="group" aria-label="Affichage"><button type="button" class="${S.mode==="conducteur"?"on":""}" data-mode="conducteur">Par conducteur</button><button type="button" class="${S.mode==="camion"?"on":""}" data-mode="camion">Par véhicule</button></div>
-    ${toSend?`<button type="button" class="btn btn-accent" data-act="send">Tout envoyer (${toSend})</button>`:""}</div>
+    ${X.planBtn?X.planBtn():""}${toSend?`<button type="button" class="btn btn-accent" data-act="send">Tout envoyer (${toSend})</button>`:""}</div>
   <p class="muted" style="margin:0">${esc(frDate(S.date))}</p>
   <div class="kpis">
     <div class="kpi"><small>Courses du jour</small><b class="num">${day.length}</b></div>
@@ -609,7 +610,7 @@ function vCourses(){
   const IC={jour:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h11v9H2zM13 9h4l3 3v3h-7zM6 18.5a1.5 1.5 0 1 0 0-.01M17 18.5a1.5 1.5 0 1 0 0-.01"/></svg>',fin:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>',run:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',tr:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18.5v.01"/></svg>'};
   const kp=(cls,ic,l,n)=>`<div class="kt ${cls}"><span class="kic">${ic}</span><span><small>${l}</small><b class="num">${n}</b></span></div>`;
   const ktiles=`<div class="ktiles" role="group" aria-label="Aujourd'hui en un coup d'œil">${kp("kj",IC.jour,"Courses du jour",nJour)}${kp("kf",IC.fin,"Terminées aujourd'hui",nFin)}${kp("kr",IC.run,"En cours",nRun)}${kp("kx",IC.tr,"À traiter",nTr)}</div>`;
-  return `<div class="bar"><h1>Courses</h1><button type="button" class="btn btn-ghost" data-act="import">Importer une confirmation PDF</button><button type="button" class="btn btn-accent" data-act="new">+ Nouvelle course</button></div>
+  return `<div class="bar"><h1>Courses</h1><button type="button" class="btn btn-ghost" data-act="import">Importer des confirmations PDF</button><button type="button" class="btn btn-accent" data-act="new">+ Nouvelle course</button></div>
   ${ktiles}
   <div class="filters">${chips}</div>
   <div class="filters"><label style="flex:1 1 260px"><span style="position:absolute;left:-9999px">Rechercher</span><input type="search" id="fQ" placeholder="Rechercher : client, ville, référence, conducteur…" value="${esc(S.fQ)}"></label>
@@ -861,7 +862,7 @@ async function openDoc(path){
 
 /* ---------- IMPORT PDF ---------- */
 function startImport(){ const inp=$("#pdfInput"); inp.value=""; inp.click(); }
-$("#pdfInput").addEventListener("change",e=>{ const f=e.target.files&&e.target.files[0]; if(f) readDocument(f); });
+$("#pdfInput").addEventListener("change",e=>{ const fs=[...(e.target.files||[])]; if(fs.length===1) readDocument(fs[0]); else if(fs.length>1) readDocuments(fs); });
 function fileToBase64(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(",")[1]); r.onerror=rej; r.readAsDataURL(file); }); }
 const NUMK=["prix","palettes","colis","poids","metres"];
 function clean(x){ const o={}; F.forEach(([k,,t])=>{ let v=x[k]; if(v===undefined||v==="") v=null;
@@ -870,7 +871,7 @@ function clean(x){ const o={}; F.forEach(([k,,t])=>{ let v=x[k]; if(v===undefine
   if(v!=null && t==="time"){ const m=String(v).match(/(\d{1,2})[:hH](\d{2})?/); v=m?pad(m[1])+":"+(m[2]||"00"):null; }
   if(v!=null && t!=="number") v=String(v).slice(0,400);
   o[k]=v; }); return o; }
-async function readDocument(file){
+async function readDocument(file){ S.importKo=null;
   if(file.size>9*1024*1024){ toast("Fichier trop lourd (9 Mo maximum)."); return; }
   let stopped=false;
   openModal(`<h2>Lecture de la confirmation</h2><p id="impMsg">Envoi de « ${esc(file.name)} »…</p><div class="row-btns"><button type="button" class="btn btn-ghost" id="impStop">Arrêter</button></div>`);
@@ -895,37 +896,71 @@ async function readDocument(file){
       throw {ui:t}; }
     const list=(res && Array.isArray(res.courses)) ? res.courses.filter(x=>x&&typeof x==="object") : [];
     if(!list.length) throw {ui:"Le document ne semble pas contenir de course lisible. Créez-la à la main."};
-    S.importList=list.map(clean); showImport();
+    const doc=S.importDoc; S.importList=list.map(x=>Object.assign(clean(x),{_doc:doc})); showImport();
   }catch(e){
     if(stopped) return;
     openModal(`<h2>Import impossible</h2><p>${esc(e.ui||errMsg(e))}</p><div class="row-btns"><button type="button" class="btn btn-ghost" data-act="close">Fermer</button><button type="button" class="btn btn-accent" data-act="new">Créer à la main</button></div>`);
   }
 }
+function doublon(c,i){ // même référence (ou même client, même date et mêmes villes) déjà dans PiloteFret ou plus haut dans la liste
+  const n=v=>String(v||"").trim().toLowerCase(), same=x=>c.ref ? n(x.ref)===n(c.ref) && n(x.donneur)===n(c.donneur)
+    : (n(x.donneur)===n(c.donneur) && x.enlDate===c.enlDate && n(x.enlVille)===n(c.enlVille) && n(x.livVille)===n(c.livVille) && !!c.enlDate);
+  if(S.courses.some(x=>x.statut!=="annulee" && same(x))) return "Déjà dans PiloteFret (doublon probable) : à retirer si c'est la même course.";
+  if(S.importList.slice(0,i).some(same)) return "En double dans ces fichiers : à retirer si c'est la même course.";
+  return ""; }
+async function readDocuments(files){ // plusieurs confirmations d'un coup : lues l'une après l'autre
+  let stopped=false; const found=[], ko=[];
+  openModal(`<h2>Lecture de ${files.length} confirmations</h2><p id="impMsg">Préparation…</p><div style="height:8px;background:var(--line,#e3e6eb);border-radius:4px;overflow:hidden"><div id="impBar" style="height:100%;width:0;background:var(--accent,#F5B942)"></div></div><p class="muted" style="font-size:13px;margin:0">Comptez 10 à 40 secondes par fichier. Vous pourrez tout vérifier avant de créer les courses.</p><div class="row-btns"><button type="button" class="btn btn-ghost" id="impStop">Arrêter</button></div>`);
+  $("#impStop").addEventListener("click",()=>{ stopped=true; });
+  for(let k=0;k<files.length && !stopped;k++){ const file=files[k];
+    const m=$("#impMsg"); if(m) m.textContent=`Fichier ${k+1} sur ${files.length} : « ${file.name} »…`; const b=$("#impBar"); if(b) b.style.width=Math.round(k/files.length*100)+"%";
+    try{
+      if(file.size>9*1024*1024) throw {ui:"trop lourd (9 Mo maximum)"};
+      const mediaType = file.type || (/\.pdf$/i.test(file.name)?"application/pdf":"image/jpeg");
+      const path=`${EID()}/confirmations/${Date.now()}-${file.name.replace(/[^\w.\-]+/g,"_").slice(-80)}`;
+      const up=await sb.storage.from("documents").upload(path,file,{contentType:mediaType,upsert:false});
+      const doc = up.error ? null : {path, nom:file.name};
+      const {data:res,error}=await sb.functions.invoke("lire-confirmation",{body:{data:await fileToBase64(file),mediaType}});
+      if(error){ let detail=""; try{ detail=(await error.context.json()).error||""; }catch(e){}
+        if(detail==="limite") { ko.push({nom:file.name,why:"limite quotidienne de lectures atteinte"}); stopped=true; break; }
+        if(detail==="cle_manquante") { ko.push({nom:"Tous les fichiers",why:"la lecture automatique n'est pas activée sur cet espace : aucun fichier n'a été lu"}); stopped=true; break; }
+        throw {ui: detail==="cle_manquante" ? "lecture automatique pas activée" : "lecture échouée"}; }
+      const list=(res && Array.isArray(res.courses)) ? res.courses.filter(x=>x&&typeof x==="object") : [];
+      if(!list.length) throw {ui:"aucune course lisible"};
+      list.forEach(x=>found.push(Object.assign(clean(x),{_doc:doc,_fichier:file.name})));
+    }catch(e){ ko.push({nom:file.name,why:e.ui||"lecture échouée"}); }
+  }
+  S.importKo=ko; S.importList=found;
+  if(!found.length){ openModal(`<h2>Aucune course lue</h2><ul>${ko.map(x=>`<li>${esc(x.nom)} : ${esc(x.why)}</li>`).join("")}</ul><div class="row-btns"><button type="button" class="btn btn-ghost" data-act="close">Fermer</button></div>`); return; }
+  showImport(); }
 function showImport(){
   const L=S.importList;
   const cards=L.map((c,i)=>`<div class="card" style="cursor:default"><span class="t"><b>${esc(c.donneur||"Donneur d'ordre ?")}</b><b>${c.prix?eur(c.prix):"Prix ?"}</b></span>
     <span>↑ ${esc(c.enlDate?shortDate(c.enlDate):"date ?")} ${esc(c.enlHeure||"")} · ${esc(c.enlNom||"")} ${esc(c.enlVille||"")}</span>
     <span>↓ ${esc(c.livDate?shortDate(c.livDate):"")} ${esc(c.livHeure||"")} · ${esc(c.livNom||"")} ${esc(c.livVille||"")}</span>
     <span class="muted">${esc([c.palettes&&c.palettes+" pal.",c.poids&&c.poids+" kg",c.marchandise].filter(Boolean).join(" · "))}${c.ref?" · Réf. "+esc(c.ref):""}</span>
+    ${c._fichier?`<span class="muted" style="font-size:12px">Fichier : ${esc(c._fichier)}</span>`:""}
     ${!c.enlDate?`<span style="color:var(--danger);font-weight:600">Date d'enlèvement manquante : à compléter.</span>`:""}
+    ${doublon(c,i)?`<span style="color:var(--danger);font-weight:600">${esc(doublon(c,i))}</span>`:""}
     <div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="btn btn-ghost btn-sm" data-impedit="${i}">Vérifier et modifier</button><button type="button" class="btn btn-ghost btn-sm" data-impdel="${i}">Retirer</button></div></div>`).join("");
-  openModal(`<h2>${L.length} course(s) trouvée(s)</h2><p class="muted" style="margin:0">Vérifiez les informations avant de les créer. Elles iront dans « À planifier ».</p>
+  openModal(`<h2>${L.length} course(s) trouvée(s)</h2><p class="muted" style="margin:0">Vérifiez les informations avant de les créer. Elles iront dans « À planifier ».</p>${(S.importKo||[]).length?`<div class="alert"><b>${S.importKo.length} fichier(s) non lu(s)</b> — à saisir à la main :<ul style="margin:4px 0 0">${S.importKo.map(x=>`<li>${esc(x.nom)} : ${esc(x.why)}</li>`).join("")}</ul></div>`:""}
     <div style="display:flex;flex-direction:column;gap:10px">${cards}</div>
     <div class="row-btns"><button type="button" class="btn btn-ghost" data-act="close">Annuler</button><button type="button" class="btn btn-accent" data-act="impsave" ${L.length?"":"disabled"}>Créer ${L.length} course(s)</button></div>`);
 }
 function editImport(i){
   const c=S.importList[i];
   openModal(courseForm(c,{title:"Vérifier la course",draft:true,note:"Corrigez si besoin, puis validez."}));
-  $("#cForm").addEventListener("submit",e=>{ e.preventDefault(); S.importList[i]=readForm(c); showImport(); });
+  $("#cForm").addEventListener("submit",e=>{ e.preventDefault(); S.importList[i]=Object.assign(readForm(c),{_doc:c._doc,_fichier:c._fichier}); showImport(); });
 }
 async function saveImport(){
   const L=S.importList||[];
   if(L.some(c=>!c.enlDate)){ toast("Complétez la date d'enlèvement des courses concernées."); return; }
-  const rows=L.map(c=>Object.assign(toDb(Object.assign({},c,{statut:"a_planifier",source:"pdf",livDate:c.livDate||c.enlDate})),{entreprise_id:EID(),
-    docs: S.importDoc?[{path:S.importDoc.path,nom:S.importDoc.nom,type:"confirmation",le:new Date().toISOString()}]:[]}));
+  const rows=L.map(c=>{ const d=c._doc; const o=Object.assign({},c); delete o._doc; delete o._fichier;
+    return Object.assign(toDb(Object.assign(o,{statut:"a_planifier",source:"pdf",livDate:c.livDate||c.enlDate})),{entreprise_id:EID(),
+    docs: d?[{path:d.path,nom:d.nom,type:"confirmation",le:new Date().toISOString()}]:[]}); });
   const {error}=await sb.from("courses").insert(rows);
   if(error){ toast(errMsg(error)); return; }
-  S.importList=null; closeModal(); toast(rows.length+" course(s) créée(s) — à planifier");
+  S.importList=null; S.importKo=null; closeModal(); toast(rows.length+" course(s) créée(s) — à planifier");
   if(L[0]&&L[0].enlDate) S.date=L[0].enlDate;
   scheduleReload(); if(S.view!=="planning") location.hash="planning";
 }
@@ -1252,14 +1287,14 @@ function vParams(){
     <tr><td><input type="text" id="cn_new" placeholder="Nouveau conducteur" aria-label="Nom du nouveau conducteur"></td><td><input type="tel" id="ct_new" placeholder="06…" aria-label="Téléphone"></td><td><select id="cc_new" aria-label="Véhicule habituel">${camOpt("")}</select></td><td></td><td></td><td></td><td><button type="button" class="btn btn-accent btn-sm" data-act="addcond">Ajouter</button></td></tr>
     </tbody></table></div></section>
   <section class="panel" style="padding:16px;display:flex;flex-direction:column;gap:10px"><h2 style="font-size:17px;color:var(--navy)">Tracteurs, porteurs et autres véhicules <span class="muted" style="font-size:13px;font-family:var(--text)">${cams.length}</span></h2>
-    <div class="tbl-wrap"><table><thead><tr><th>Immatriculation</th><th>Type</th><th>Remorque habituelle</th><th>Actif</th><th></th></tr></thead><tbody>
-    ${camsG.map(k=>(hd.get(k.id)?`<tr class="grp"><th colspan="5" style="text-align:left;background:var(--surface-2,#f2f4f7);font-size:13px">${esc(hd.get(k.id))}</th></tr>`:"")+`<tr><td><input type="text" id="vi_${esc(k.id)}" value="${esc(k.immat||"")}" aria-label="Immatriculation"></td><td><input type="text" id="vt_${esc(k.id)}" value="${esc(k.type||"")}" aria-label="Type"></td><td>${isTracteur(k.id)?`<select id="vr_${esc(k.id)}" aria-label="Remorque habituelle">${remOpt(k.remorqueId)}</select>`:`<span class="muted">—</span>`}</td><td><input type="checkbox" id="va_${esc(k.id)}" ${k.actif!==false?"checked":""} aria-label="Actif" style="width:20px;height:20px"></td><td style="white-space:nowrap"><button type="button" class="btn btn-ghost btn-sm" data-savecam="${esc(k.id)}">Enregistrer</button> <button type="button" class="btn btn-ghost btn-sm" data-delcam="${esc(k.id)}">Supprimer</button></td></tr>`).join("")}
-    <tr><td><input type="text" id="vi_new" placeholder="AB-123-CD" aria-label="Immatriculation du nouveau camion"></td><td><input type="text" id="vt_new" placeholder="Tracteur, Porteur 19 T, VUL…" aria-label="Type"></td><td></td><td></td><td><button type="button" class="btn btn-accent btn-sm" data-act="addcam">Ajouter</button></td></tr>
+    <div class="tbl-wrap"><table><thead><tr><th>Immatriculation</th><th>Type</th><th>Remorque habituelle</th><th>Capacité</th><th>Actif</th><th></th></tr></thead><tbody>
+    ${camsG.map(k=>(hd.get(k.id)?`<tr class="grp"><th colspan="6" style="text-align:left;background:var(--surface-2,#f2f4f7);font-size:13px">${esc(hd.get(k.id))}</th></tr>`:"")+`<tr><td><input type="text" id="vi_${esc(k.id)}" value="${esc(k.immat||"")}" aria-label="Immatriculation"></td><td><input type="text" id="vt_${esc(k.id)}" value="${esc(k.type||"")}" aria-label="Type"></td><td>${isTracteur(k.id)?`<select id="vr_${esc(k.id)}" aria-label="Remorque habituelle">${remOpt(k.remorqueId)}</select>`:`<span class="muted">—</span>`}</td><td>${X.capCell?X.capCell("camions",k):""}</td><td><input type="checkbox" id="va_${esc(k.id)}" ${k.actif!==false?"checked":""} aria-label="Actif" style="width:20px;height:20px"></td><td style="white-space:nowrap"><button type="button" class="btn btn-ghost btn-sm" data-savecam="${esc(k.id)}">Enregistrer</button> <button type="button" class="btn btn-ghost btn-sm" data-delcam="${esc(k.id)}">Supprimer</button></td></tr>`).join("")}
+    <tr><td><input type="text" id="vi_new" placeholder="AB-123-CD" aria-label="Immatriculation du nouveau camion"></td><td><input type="text" id="vt_new" placeholder="Tracteur, Porteur 19 T, VUL…" aria-label="Type"></td><td></td><td></td><td></td><td><button type="button" class="btn btn-accent btn-sm" data-act="addcam">Ajouter</button></td></tr>
     </tbody></table></div></section>
   <section class="panel" style="padding:16px;display:flex;flex-direction:column;gap:10px"><h2 style="font-size:17px;color:var(--navy)">Remorques <span class="muted" style="font-size:13px;font-family:var(--text)">${rems.length}</span></h2>
-    <div class="tbl-wrap"><table><thead><tr><th>Immatriculation</th><th>Attelée à (habituellement)</th><th>Actif</th><th></th></tr></thead><tbody>
-    ${rems.map(k=>`<tr><td><input type="text" id="ri_${esc(k.id)}" value="${esc(k.immat||"")}" aria-label="Immatriculation"></td><td class="muted">${esc(cams.filter(t=>t.remorqueId===k.id).map(t=>t.immat).join(", ")||"—")}</td><td><input type="checkbox" id="ra_${esc(k.id)}" ${k.actif!==false?"checked":""} aria-label="Actif" style="width:20px;height:20px"></td><td style="white-space:nowrap"><button type="button" class="btn btn-ghost btn-sm" data-saverem="${esc(k.id)}">Enregistrer</button> <button type="button" class="btn btn-ghost btn-sm" data-delrem="${esc(k.id)}">Supprimer</button></td></tr>`).join("")}
-    <tr><td><input type="text" id="ri_new" placeholder="AB-123-CD" aria-label="Immatriculation de la nouvelle remorque"></td><td></td><td></td><td><button type="button" class="btn btn-accent btn-sm" data-act="addrem">Ajouter</button></td></tr>
+    <div class="tbl-wrap"><table><thead><tr><th>Immatriculation</th><th>Attelée à (habituellement)</th><th>Capacité</th><th>Actif</th><th></th></tr></thead><tbody>
+    ${rems.map(k=>`<tr><td><input type="text" id="ri_${esc(k.id)}" value="${esc(k.immat||"")}" aria-label="Immatriculation"></td><td class="muted">${esc(cams.filter(t=>t.remorqueId===k.id).map(t=>t.immat).join(", ")||"—")}</td><td>${X.capCell?X.capCell("remorques",k):""}</td><td><input type="checkbox" id="ra_${esc(k.id)}" ${k.actif!==false?"checked":""} aria-label="Actif" style="width:20px;height:20px"></td><td style="white-space:nowrap"><button type="button" class="btn btn-ghost btn-sm" data-saverem="${esc(k.id)}">Enregistrer</button> <button type="button" class="btn btn-ghost btn-sm" data-delrem="${esc(k.id)}">Supprimer</button></td></tr>`).join("")}
+    <tr><td><input type="text" id="ri_new" placeholder="AB-123-CD" aria-label="Immatriculation de la nouvelle remorque"></td><td></td><td></td><td></td><td><button type="button" class="btn btn-accent btn-sm" data-act="addrem">Ajouter</button></td></tr>
     </tbody></table></div></section>`;
 }
 async function showAcces(condId, regen){
