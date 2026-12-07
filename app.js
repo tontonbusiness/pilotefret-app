@@ -1206,6 +1206,7 @@ async function uploadBL(id,file){
 }
 
 /* ---------- INDICATEURS ---------- */
+function lastDay(iso){ const [y,m]=iso.split("-").map(Number); return iso.slice(0,8)+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,"0"); }
 function periodesIndic(){ // les mois passés et les années où il y a des courses, du plus récent au plus ancien
   const t=todayIso(), cur=t.slice(0,7);
   const nomMois=m=>{ const s=new Date(m+"-15T12:00:00").toLocaleDateString("fr-FR",{month:"long",year:"numeric"}); return s.charAt(0).toUpperCase()+s.slice(1); };
@@ -1214,7 +1215,7 @@ function periodesIndic(){ // les mois passés et les années où il y a des cour
   const ans=[...new Set(dates.map(d=>d.slice(0,4)))].sort().reverse();
   const L=[["7","7 derniers jours"],["30","30 derniers jours"],["mois","Mois en cours"]]
     .concat(mois.map(m=>["m:"+m,nomMois(m)]), ans.map(a=>["a:"+a,"Année "+a]), [["tout","Depuis le début"]]);
-  if(S.iPeriode && !L.some(([k])=>k===S.iPeriode)) S.iPeriode="30";
+  if(S.iPeriode && S.iPeriode!=="dates" && !L.some(([k])=>k===S.iPeriode)) S.iPeriode="30";
   return L; }
 function vIndic(){
   const t=todayIso(), PER=S.iPeriode||"30";
@@ -1224,8 +1225,11 @@ function vIndic(){
   else if(PER==="tout") from="0000";
   else if(PER.startsWith("m:")){ from=PER.slice(2)+"-01"; to=PER.slice(2)+"-31"; }
   else if(PER.startsWith("a:")){ from=PER.slice(2)+"-01-01"; to=PER.slice(2)+"-12-31"; }
+  else if(PER==="dates"){ from=S.iDu||t; to=S.iAu||t; if(from>to){ const x=from; from=to; to=x; } }
   else from=addDays(t,-Number(PER)+1);
-  if(to>t) to=t;   // comme les autres périodes : jusqu'à aujourd'hui, pas les courses à venir
+  if(to>t && PER!=="dates") to=t;   // jusqu'à aujourd'hui, pas les courses à venir (sauf dates choisies au calendrier)
+  const premier=S.courses.map(c=>c.enlDate).filter(Boolean).sort()[0]||t;
+  const du = from==="0000" ? premier : from, au = to.endsWith("-31") ? lastDay(to) : to;
   let L=S.courses.filter(c=>c.enlDate && c.enlDate>=from && c.enlDate<=to);
   if(S.iCond) L=L.filter(c=>c.conducteurId===S.iCond);
   if(S.iDonneur) L=L.filter(c=>c.donneur===S.iDonneur);
@@ -1251,7 +1255,9 @@ function vIndic(){
     return `<tr ${warn?'style="background:var(--danger-soft)"':""}><td><b>${esc(k)}</b></td><td class="r num">${o.n}</td><td class="r num">${eur(o.ca)}</td><td class="r num">${o.mes?Math.round(o.ok/o.mes*100)+" %":"—"}</td><td class="r num">${att!=null?att+" min":"—"}</td><td class="r num">${o.res}</td><td>${warn?`<b style="color:var(--danger)">Attente longue : facturer l'immobilisation ?</b>`:"OK"}</td></tr>`; }).join("");
   const legend2=`<div class="lg" style="flex-direction:row;gap:12px;font-size:12px"><span><span class="sw" style="background:var(--navy)"></span>Chargement</span><span><span class="sw" style="background:var(--accent)"></span>Déchargement</span></div>`;
   return `<div class="bar"><h1>Indicateurs</h1>
-    <label class="fld" style="flex-direction:row;align-items:center;gap:6px">Période<select id="iPer" style="width:auto">${periodesIndic().map(([k,l])=>`<option value="${k}" ${S.iPeriode===k?"selected":""}>${esc(l)}</option>`).join("")}</select></label>
+    <label class="fld" style="flex-direction:row;align-items:center;gap:6px">Période<select id="iPer" style="width:auto">${periodesIndic().concat(S.iPeriode==="dates"?[["dates","Dates choisies"]]:[]).map(([k,l])=>`<option value="${k}" ${S.iPeriode===k?"selected":""}>${esc(l)}</option>`).join("")}</select></label>
+    <label class="fld" style="flex-direction:row;align-items:center;gap:6px">Du<input type="date" id="iDu" value="${esc(du)}" style="width:auto"></label>
+    <label class="fld" style="flex-direction:row;align-items:center;gap:6px">au<input type="date" id="iAu" value="${esc(au)}" style="width:auto"></label>
     <label class="fld" style="flex-direction:row;align-items:center;gap:6px">Conducteur<select id="iCond" style="width:auto"><option value="">Tous</option>${activeConds().map(k=>`<option value="${esc(k.id)}" ${S.iCond===k.id?"selected":""}>${esc(k.nom)}</option>`).join("")}</select></label>
     <label class="fld" style="flex-direction:row;align-items:center;gap:6px">Donneur d'ordre<select id="iDon" style="width:auto"><option value="">Tous</option>${donneurs.map(d=>`<option ${S.iDonneur===d?"selected":""}>${esc(d)}</option>`).join("")}</select></label></div>
   <div class="kpis">
@@ -1275,7 +1281,9 @@ function vIndic(){
   <div class="panel tbl-wrap">${rows?`<table><thead><tr><th>Donneur d'ordre</th><th class="r">Courses</th><th class="r">CA</th><th class="r">Livré à l'heure</th><th class="r">Temps moyen sur place</th><th class="r">Réserves</th><th>Statut</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">Aucune course sur cette période.</div>`}</div>
   <p class="muted" style="margin:0;font-size:12px">À l'heure = arrivée au plus 5 min après l'heure prévue. Les heures réelles viennent des boutons de la vue conducteur.</p>`;
 }
-after.indicateurs=()=>{ [["iPer","iPeriode"],["iCond","iCond"],["iDon","iDonneur"]].forEach(([id,k])=>{ const el=$("#"+id); el&&el.addEventListener("change",()=>{ S[k]=el.value; render(); }); }); };
+after.indicateurs=()=>{ ["iDu","iAu"].forEach(id=>{ const el=$("#"+id); el&&el.addEventListener("change",()=>{ const d=$("#iDu").value, a=$("#iAu").value; if(!d||!a) return;
+    S.iDu = d<=a ? d : a; S.iAu = d<=a ? a : d; S.iPeriode="dates"; render(); }); });
+  [["iPer","iPeriode"],["iCond","iCond"],["iDon","iDonneur"]].forEach(([id,k])=>{ const el=$("#"+id); el&&el.addEventListener("change",()=>{ S[k]=el.value; render(); }); }); };
 
 /* ---------- PARAMÈTRES ---------- */
 function vParams(){
