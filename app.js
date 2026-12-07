@@ -129,6 +129,9 @@ function errMsg(e){ const m=(e&&(e.message||e.error_description||e.msg))||"";
   if(/deja_exploitant/.test(m)) return "Ce navigateur est connecté avec un compte d'exploitation. Ouvrez Pilote Chauffeur sur le téléphone du conducteur.";
   if(/deja_membre/.test(m)) return "Ce compte est déjà rattaché à une entreprise.";
   if(/Invalid TOTP|mfa_verification/i.test(m)) return "Code incorrect ou expiré : saisissez le code affiché en ce moment dans l'application.";
+  if(/trop_de_demandes|over_email_send_rate_limit|only request this after/i.test(m)) return "Trop de codes demandés : patientez une minute puis cliquez sur « Renvoyer un code ».";
+  if(/jeton_invalide|code_email_requis|mot_de_passe_requis/.test(m)) return "Délai dépassé : reconnectez-vous avec votre mot de passe pour recevoir un nouveau code.";
+  if(/Token has expired|otp_expired|invalid.*otp|Invalid login|token.*invalid/i.test(m) && S.codeEmail) return "Code incorrect ou expiré : vérifiez le dernier e-mail reçu ou demandez un nouveau code.";
   if(/mfa_absent/.test(m)) return "Aucune application d'authentification n'est liée à ce compte. Contactez contact@tontonbusiness.com.";
   if(/insufficient_aal|AAL2/i.test(m)) return "Saisissez d'abord votre code de sécurité à 6 chiffres.";
   if(/Invalid login credentials/i.test(m)) return "E-mail ou mot de passe incorrect.";
@@ -285,6 +288,7 @@ function render(){
   const v=$("#view");
   if(MODE==="chauffeur" && !S.recovery && (!S.session || !S.mem)){ $("#side").hidden=true; v.innerHTML=vCodeEntry(); return; }
   if(S.mfa && S.session && MODE!=="chauffeur"){ $("#side").hidden=true; v.innerHTML=vMfa(); return; }
+  if(S.codeEmail && MODE!=="chauffeur"){ $("#side").hidden=true; v.innerHTML=vCodeEmail(); return; }
   if(S.recovery || !S.session || !S.mem){ $("#side").hidden=true; v.innerHTML = S.recovery ? vRecovery() : (!S.session ? vAuth() : vOnboard()); return; }
   $("#side").hidden = !isStaff() || S.view==="conducteur";
   if(isStaff()) renderNav();
@@ -396,9 +400,14 @@ document.addEventListener("submit", async e=>{
       S.authErr=""; await boot(); return;
     }catch(err){ S.authErr=errMsg(err); render(); }
     finally{ btn.disabled=false; } }
-  if(f.id==="recForm"){ e.preventDefault(); const {error}=await sb.auth.updateUser({password:$("#rPass").value}); if(error){ S.authErr=errMsg(error); render(); return; } S.recovery=false; S.authErr=""; toast("Mot de passe modifié"); await boot(); }
+  if(f.id==="recForm"){ e.preventDefault(); const {error}=await sb.auth.updateUser({password:$("#rPass").value}); if(error){ S.authErr=errMsg(error); render(); return; } S.recovery=false; if(/type=recovery/.test(location.hash)) history.replaceState(null,"",location.pathname+location.search);
+    { const {data:ce}=await sb.rpc("code_email_etat"); if(ce && ce.requis && !ce.valide){ await sb.auth.signOut({scope:"local"}); S.session=null; S.authErr=""; render(); toast("Mot de passe enregistré : connectez-vous avec le nouveau mot de passe pour recevoir votre code."); return; } } S.authErr=""; toast("Mot de passe modifié"); await boot(); }
   if(f.id==="entForm"){ e.preventDefault(); const nom=$("#eNom").value.trim(); if(!nom) return; const {error}=await sb.rpc("creer_entreprise",{p_nom:nom}); if(error){ S.authErr=errMsg(error); render(); return; } S.authErr=""; await boot(); }
   if(f.id==="codeForm"){ e.preventDefault(); await joinWithCode($("#cCode").value); }
+  if(f.id==="ceForm"){ e.preventDefault(); const btn=f.querySelector("button[type=submit]"); btn.disabled=true;
+    try{ await validerCodeEmail($("#ceCode").value.replace(/\D/g,"")); }
+    catch(err){ S.authErr=errMsg(err); render(); }
+    finally{ btn.disabled=false; } return; }
   if(f.id==="mfaForm"){ e.preventDefault(); const btn=f.querySelector("button[type=submit]"); btn.disabled=true;
     try{ const {data:l}=await sb.auth.mfa.listFactors(); const fac=((l&&l.totp)||[])[0]; if(!fac) throw new Error("mfa_absent");
       const {error}=await sb.auth.mfa.challengeAndVerify({factorId:fac.id, code:$("#mfaCode").value.replace(/\D/g,"")}); if(error) throw error;
@@ -1375,8 +1384,15 @@ document.addEventListener("click",async e=>{
   if(!el) return;
   const d=el.dataset;
   if(d.auth){ S.authMode=d.auth; S.authErr=""; render(); return; }
-  if(d.act==="logout"){ if(channel) sb.removeChannel(channel); await sb.auth.signOut(); S.mem=null; S.session=null; S.loaded=false; S.mfa=false; closeModal(); render(); return; }
+  if(d.act==="logout"){ if(channel) sb.removeChannel(channel); await sb.auth.signOut(); S.mem=null; S.session=null; S.loaded=false; S.mfa=false; S.codeEmail=null; localStorage.removeItem("pf_ce_jeton"); closeModal(); render(); return; }
   if(d.act==="securite"){ await ouvrirSecurite(); return; }
+  if(d.act==="securiteTotp"){ closeModal(); await ouvrirTotp(); return; }
+  if(d.act==="ceRenvoyer"){ S.authErr=""; await envoyerCodeEmail(); return; }
+  if(d.act==="ceReglage"){ const actif=d.val==="1"; el.disabled=true;
+    const {error}=await sb.rpc("regler_code_email",{p_actif:actif}); el.disabled=false;
+    if(error){ toast(/demo/.test(error.message||"")?"Indisponible sur le compte de démonstration.":errMsg(error)); return; }
+    S.entreprise.exige_code_email=actif; closeModal();
+    toast(actif?"Code par e-mail activé : il sera demandé à chaque connexion des exploitants.":"Code par e-mail désactivé."); return; }
   if(d.act==="mfaOff"){ el.hidden=true; const c=$("#mfaOffOk"); if(c) c.hidden=false; return; }
   if(d.act==="mfaOffOk"){ const {error}=await sb.auth.mfa.unenroll({factorId:d.fid}); if(error){ toast(errMsg(error)); return; }
     await sb.auth.refreshSession(); closeModal(); toast("Double authentification désactivée."); return; }
@@ -1452,7 +1468,56 @@ function vMfa(){ return authShell(`<h1>Code de sécurité</h1>
     ${S.authErr?`<p class="err" style="margin:0">${esc(S.authErr)}</p>`:""}<button class="btn btn-accent" type="submit">Valider</button></form>
     <p class="muted" style="margin:0;font-size:13px">Téléphone perdu ou changé ? Écrivez à contact@tontonbusiness.com depuis l'adresse e-mail de votre compte.</p>
     <button type="button" class="linkbtn" data-act="logout">Se déconnecter</button>`); }
+/* ---------- code de sécurité par e-mail (réglage de l'entreprise) ----------
+   mot de passe -> jeton (base) -> code envoyé par e-mail -> code saisi -> la base marque la session vérifiée */
+const CE_JETON="pf_ce_jeton";
+function methodesSession(session){ try{ const p=JSON.parse(atob(session.access_token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))); return (p.amr||[]).map(a=>typeof a==="string"?a:a.method); }catch(e){ return []; } }
+async function codeEmailAttendu(session){
+  // « Mot de passe oublié » : la session vient du lien de réinitialisation -> on laisse choisir le nouveau mot de passe ; le code sera demandé à la reconnexion
+  if(S.recovery || /type=recovery/.test(location.hash) || methodesSession(session).includes("recovery")){ S.recovery=true; return false; }
+  const {data:ce,error}=await sb.rpc("code_email_etat"); if(error || !ce || !ce.requis || ce.valide) return false;
+  S.codeEmail={email:session.user.email||"", envoye:false};
+  if(!ce.mot_de_passe){ // session ouverte par le code, pas encore validée (page rechargée entre les deux étapes)
+    const j=localStorage.getItem(CE_JETON);
+    if(j){ const {error:e2}=await sb.rpc("code_email_valider",{p_jeton:j}); if(!e2){ localStorage.removeItem(CE_JETON); S.codeEmail=null; return false; } }
+    await sb.auth.signOut({scope:"local"}); S.session=null; S.codeEmail=null; S.authErr="Délai dépassé : reconnectez-vous avec votre mot de passe pour recevoir un nouveau code."; render(); return true; }
+  render(); await envoyerCodeEmail(); return true; }
+async function envoyerCodeEmail(){
+  if(!S.codeEmail) return;
+  try{
+    const {data:j,error}=await sb.rpc("code_email_demarrer"); if(error) throw error;
+    localStorage.setItem(CE_JETON,j);
+    const {error:e2}=await sb.auth.signInWithOtp({email:S.codeEmail.email, options:{shouldCreateUser:false, emailRedirectTo:CFG.appUrl, captchaToken:await jetonCaptcha()}}); if(e2) throw e2;
+    S.codeEmail.envoye=true; S.authErr=""; }
+  catch(err){ S.authErr=errMsg(err); }
+  render(); }
+async function validerCodeEmail(code){
+  if(!/^\d{6,10}$/.test(code)) throw new Error("Saisissez le code reçu par e-mail.");
+  const {error}=await sb.auth.verifyOtp({email:S.codeEmail.email, token:code, type:"email"}); if(error) throw error;
+  const {error:e2}=await sb.rpc("code_email_valider",{p_jeton:localStorage.getItem(CE_JETON)||""});
+  if(e2){ localStorage.removeItem(CE_JETON); await sb.auth.signOut({scope:"local"}); S.codeEmail=null; throw e2; }
+  localStorage.removeItem(CE_JETON); S.codeEmail=null; S.authErr=""; await boot(); }
+function masquerEmail(m){ const [a,d]=String(m).split("@"); return d ? a.slice(0,2)+"•••@"+d : m; }
+function vCodeEmail(){ const c=S.codeEmail||{}; return authShell(`<h1>Code de sécurité</h1>
+    <p style="margin:0">${c.envoye?`Un code vient d'être envoyé à <b>${esc(masquerEmail(c.email))}</b>. Saisissez-le ci-dessous (valable 10 minutes).`:"Envoi du code par e-mail…"}</p>
+    <form id="ceForm" style="display:flex;flex-direction:column;gap:10px"><label class="fld">Code reçu par e-mail<input type="text" id="ceCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required autofocus></label>
+    ${S.authErr?`<p class="err" style="margin:0">${esc(S.authErr)}</p>`:""}<button class="btn btn-accent" type="submit">Valider</button></form>
+    <p class="muted" style="margin:0;font-size:13px">Rien reçu ? Regardez dans les courriers indésirables, puis <button type="button" class="linkbtn" data-act="ceRenvoyer">renvoyez un code</button>.</p>
+    <button type="button" class="linkbtn" data-act="logout">Se déconnecter</button>`); }
+
 async function ouvrirSecurite(){
+  if(S.mem && S.mem.role==="admin" && S.entreprise && "exige_code_email" in S.entreprise && S.entreprise.id!=="de000000-0000-4000-8000-000000000001"){
+    const on=!!S.entreprise.exige_code_email;
+    openModal(`<h2>Sécurité du compte</h2>
+      <div class="panel" style="padding:12px;display:flex;flex-direction:column;gap:8px"><b>Code par e-mail à chaque connexion — toute l'entreprise</b>
+        <p style="margin:0">${on?"✅ <b>Activé</b> : après le mot de passe, chaque exploitant reçoit un code à 6 chiffres sur son adresse e-mail.":"Désactivé. Une fois activé, chaque exploitant devra saisir, après son mot de passe, un code reçu par e-mail. Pratique quand les exploitants changent : rien à installer sur un téléphone."}</p>
+        <div class="row-btns" style="justify-content:flex-start;margin:0"><button type="button" class="btn ${on?"btn-ghost":"btn-accent"}" data-act="ceReglage" data-val="${on?"0":"1"}">${on?"Désactiver le code par e-mail":"Activer le code par e-mail"}</button></div></div>
+      <div class="panel" style="padding:12px;display:flex;flex-direction:column;gap:8px"><b>Application d'authentification — votre compte</b>
+        <p style="margin:0">Code affiché par Google Authenticator ou Microsoft Authenticator sur votre téléphone.</p>
+        <div class="row-btns" style="justify-content:flex-start;margin:0"><button type="button" class="btn btn-ghost" data-act="securiteTotp">Configurer</button></div></div>
+      <div class="row-btns"><button type="button" class="btn" data-act="close">Fermer</button></div>`); return; }
+  await ouvrirTotp(); }
+async function ouvrirTotp(){
   if(S.entreprise && S.entreprise.id==="de000000-0000-4000-8000-000000000001"){ toast("La double authentification n'est pas disponible sur le compte de démonstration, partagé entre plusieurs visiteurs."); return; }
   const {data,error}=await sb.auth.mfa.listFactors(); if(error){ toast(errMsg(error)); return; }
   const actif=((data&&data.totp)||[])[0];
@@ -1484,9 +1549,10 @@ async function boot(){
     const { error } = await sb.auth.getUser();
     if(error && !/fetch|network/i.test(error.message||"")){ await sb.auth.signOut({scope:"local"}); session=null; }
   }
-  S.session=session; S.mem=null; S.loaded=false; S.mfa=false;
+  S.session=session; S.mem=null; S.loaded=false; S.mfa=false; S.codeEmail=null;
   if(session && MODE!=="chauffeur"){ const n=await mfaNiveau(); // double authentification activée : code à 6 chiffres avant tout accès
-    if(n.nextLevel==="aal2" && n.currentLevel!=="aal2"){ S.mfa=true; render(); return; } }
+    if(n.nextLevel==="aal2" && n.currentLevel!=="aal2"){ S.mfa=true; render(); return; }
+    if(n.currentLevel!=="aal2" && await codeEmailAttendu(session)) return; }
   if(session){
     const {data,error}=await sb.from("membres").select("entreprise_id,role,conducteur_id").eq("user_id",session.user.id).limit(1);
     if(!error && data && data[0]){ S.mem=data[0];
