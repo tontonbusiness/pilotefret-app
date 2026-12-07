@@ -1206,9 +1206,27 @@ async function uploadBL(id,file){
 }
 
 /* ---------- INDICATEURS ---------- */
+function periodesIndic(){ // les mois passés et les années où il y a des courses, du plus récent au plus ancien
+  const t=todayIso(), cur=t.slice(0,7);
+  const nomMois=m=>{ const s=new Date(m+"-15T12:00:00").toLocaleDateString("fr-FR",{month:"long",year:"numeric"}); return s.charAt(0).toUpperCase()+s.slice(1); };
+  const dates=S.courses.map(c=>c.enlDate).filter(d=>d && d<=t);
+  const mois=[...new Set(dates.map(d=>d.slice(0,7)))].filter(m=>m<cur).sort().reverse();
+  const ans=[...new Set(dates.map(d=>d.slice(0,4)))].sort().reverse();
+  const L=[["7","7 derniers jours"],["30","30 derniers jours"],["mois","Mois en cours"]]
+    .concat(mois.map(m=>["m:"+m,nomMois(m)]), ans.map(a=>["a:"+a,"Année "+a]), [["tout","Depuis le début"]]);
+  if(S.iPeriode && !L.some(([k])=>k===S.iPeriode)) S.iPeriode="30";
+  return L; }
 function vIndic(){
-  const t=todayIso(); const from = S.iPeriode==="mois" ? t.slice(0,8)+"01" : S.iPeriode==="tout" ? "0000" : addDays(t,-Number(S.iPeriode)+1);
-  let L=S.courses.filter(c=>c.enlDate && c.enlDate>=from && c.enlDate<=t);
+  const t=todayIso(), PER=S.iPeriode||"30";
+  // période : 7/30 derniers jours, mois en cours, depuis le début, un mois passé (m:AAAA-MM) ou une année (a:AAAA)
+  let from, to=t;
+  if(PER==="mois") from=t.slice(0,8)+"01";
+  else if(PER==="tout") from="0000";
+  else if(PER.startsWith("m:")){ from=PER.slice(2)+"-01"; to=PER.slice(2)+"-31"; }
+  else if(PER.startsWith("a:")){ from=PER.slice(2)+"-01-01"; to=PER.slice(2)+"-12-31"; }
+  else from=addDays(t,-Number(PER)+1);
+  if(to>t) to=t;   // comme les autres périodes : jusqu'à aujourd'hui, pas les courses à venir
+  let L=S.courses.filter(c=>c.enlDate && c.enlDate>=from && c.enlDate<=to);
   if(S.iCond) L=L.filter(c=>c.conducteurId===S.iCond);
   if(S.iDonneur) L=L.filter(c=>c.donneur===S.iDonneur);
   const donneurs=[...new Set(S.courses.map(c=>c.donneur).filter(Boolean))].sort();
@@ -1233,7 +1251,7 @@ function vIndic(){
     return `<tr ${warn?'style="background:var(--danger-soft)"':""}><td><b>${esc(k)}</b></td><td class="r num">${o.n}</td><td class="r num">${eur(o.ca)}</td><td class="r num">${o.mes?Math.round(o.ok/o.mes*100)+" %":"—"}</td><td class="r num">${att!=null?att+" min":"—"}</td><td class="r num">${o.res}</td><td>${warn?`<b style="color:var(--danger)">Attente longue : facturer l'immobilisation ?</b>`:"OK"}</td></tr>`; }).join("");
   const legend2=`<div class="lg" style="flex-direction:row;gap:12px;font-size:12px"><span><span class="sw" style="background:var(--navy)"></span>Chargement</span><span><span class="sw" style="background:var(--accent)"></span>Déchargement</span></div>`;
   return `<div class="bar"><h1>Indicateurs</h1>
-    <label class="fld" style="flex-direction:row;align-items:center;gap:6px">Période<select id="iPer" style="width:auto">${[["7","7 derniers jours"],["30","30 derniers jours"],["mois","Mois en cours"],["tout","Depuis le début"]].map(([k,l])=>`<option value="${k}" ${S.iPeriode===k?"selected":""}>${l}</option>`).join("")}</select></label>
+    <label class="fld" style="flex-direction:row;align-items:center;gap:6px">Période<select id="iPer" style="width:auto">${periodesIndic().map(([k,l])=>`<option value="${k}" ${S.iPeriode===k?"selected":""}>${esc(l)}</option>`).join("")}</select></label>
     <label class="fld" style="flex-direction:row;align-items:center;gap:6px">Conducteur<select id="iCond" style="width:auto"><option value="">Tous</option>${activeConds().map(k=>`<option value="${esc(k.id)}" ${S.iCond===k.id?"selected":""}>${esc(k.nom)}</option>`).join("")}</select></label>
     <label class="fld" style="flex-direction:row;align-items:center;gap:6px">Donneur d'ordre<select id="iDon" style="width:auto"><option value="">Tous</option>${donneurs.map(d=>`<option ${S.iDonneur===d?"selected":""}>${esc(d)}</option>`).join("")}</select></label></div>
   <div class="kpis">
