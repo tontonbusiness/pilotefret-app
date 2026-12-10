@@ -31,7 +31,7 @@ function jetonCaptcha(){
 }
 const standalone = () => { try{ return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone===true; }catch(e){ return false; } };
 const appareil = () => { const u=navigator.userAgent||""; const d=/iPhone/.test(u)?"iPhone":/iPad/.test(u)?"iPad":/Android/.test(u)?"Android":"Ordinateur"; return d+(standalone()?" · application":" · navigateur"); };
-const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, ...(CFG.storageKey ? { storageKey: CFG.storageKey } : {}) } });
 
 /* ---------- utilitaires ---------- */
 const $ = s => document.querySelector(s);
@@ -1545,6 +1545,11 @@ async function ouvrirTotp(){
 /* ---------- démarrage ---------- */
 async function boot(){
   let { data:{session} } = await sb.auth.getSession();
+  // Changement de serveur (Francfort -> Paris) : renouvelle une fois la session pour garder les utilisateurs connectés
+  if(session && CFG.bascule && localStorage.getItem("pf_bascule")!==CFG.bascule){
+    try{ const r=await sb.auth.refreshSession(); if(!r.error && r.data && r.data.session) session=r.data.session; }catch(e){}
+    localStorage.setItem("pf_bascule", CFG.bascule);
+  }
   if(session){ // vérifie auprès du serveur que le compte existe toujours
     const { error } = await sb.auth.getUser();
     if(error && !/fetch|network/i.test(error.message||"")){ await sb.auth.signOut({scope:"local"}); session=null; }
